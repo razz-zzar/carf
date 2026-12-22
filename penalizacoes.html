@@ -221,6 +221,7 @@ select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(
 
 <script src="sjt-listas.js"></script>
 <script src="sjt-online.js"></script>
+<script src="carf-email.js"></script>
 <script>
 const S=SJT.exigirSessao();
 /* Tabela de penalizações. valor: número em € | "nao_pago" (serviço não pago) | "reembolso" (reembolso + 25%) */
@@ -439,7 +440,7 @@ function zipStore(files){
   for(const p of all){out.set(p,o);o+=p.length;}return out;
 }
 function criarXlsx({titulo,folha,cab,linhas,larguras}){
-  const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const X=s=>CARF_EMAIL.semControlo(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const L="ABCDEFGH",nc=cab.length,ult=3+linhas.length;
   const cel=(r,c,v,s)=>v===""||v==null?`<c r="${L[c]}${r}" s="${s}"/>`:typeof v==="number"?`<c r="${L[c]}${r}" s="${s}"><v>${v}</v></c>`:`<c r="${L[c]}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
   let rows=`<row r="1" ht="26" customHeight="1">`+cab.map((_,c)=>cel(1,c,c?"":titulo,1)).join("")+`</row><row r="2"/>`;
@@ -465,7 +466,7 @@ function linhasSemana(s){
     let obs=(r.obs||"").replace(/\s*\n\s*/g," ");
     if(typeof r.reemb==="number")obs=("Reembolso: "+eur(r.reemb)+" + 25%"+(obs?". "+obs:""));
     const val=r.valor===undefined?"":r.valor;
-    return [ddmm(r.dia)+"/"+r.dia.slice(0,4),/^\d+$/.test(r.volta)?+r.volta:r.volta,r.sub||"",r.motorista,r.motivo,val,obs,r.autor||""];
+    return [ddmm(r.dia)+"/"+r.dia.slice(0,4),/^[1-9]\d{0,14}$/.test(r.volta)?+r.volta:r.volta,r.sub||"",r.motorista,r.motivo,val,obs,r.autor||""];
   });
 }
 const CAB=["Data","Volta","Subcontratado","Motorista","Motivo","Valor (€)","Observações","Registado por"];
@@ -478,11 +479,11 @@ function gerarExcel(s){
 /* CSV (abre no Excel): a partilha do telemóvel só aceita certos tipos de ficheiro e o .xlsx não está entre eles */
 function gerarCsv(s){
   const linhas=linhasSemana(s);if(!linhas.length)return null;
-  const q=v=>{const t=typeof v==="number"?String(v).replace(".",","):String(v==null?"":v);return /[";\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
+  const q=v=>{const t=typeof v==="number"?String(v).replace(".",","):CARF_EMAIL.semControlo(v);return /[";\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
   const txt="﻿"+[CAB,...linhas].map(l=>l.map(q).join(";")).join("\r\n")+"\r\n";
   return {texto:txt,nome:ficheiroBase(s)+".csv"};
 }
-function descarregar(blob,nome){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);}
+const descarregar=CARF_EMAIL.descarregar;
 $("excel").onclick=()=>{
   try{
     const x=gerarExcel(semana);
@@ -493,58 +494,46 @@ $("excel").onclick=()=>{
 };
 
 /* ---- Enviar por email ---- */
-async function copiar(t){try{await navigator.clipboard.writeText(t);return true;}catch(e){return false;}}
-function saudacao(){const h=new Date().getHours();return h<13?"Bom dia":h<20?"Boa tarde":"Boa noite";}
+const fic=(x,c)=>{const f=new File([x.bytes],x.nome,{type:CARF_EMAIL.MIME_XLSX});return {anexar:[f],partilhar:[CARF_EMAIL.IOS?f:new File([c.texto],c.nome,{type:"text/csv"})]};};
 let mailAtual=null;
 function textoMail(s){
   const l=daSemana(s),soma=l.reduce((a,r)=>a+(typeof r.valor==="number"?r.valor:0),0);
   const assunto="Penalizações | "+nomeSemana(s)+" | "+S.polo.nome;
-  const corpo=[saudacao()+",","","Segue em anexo o ficheiro com as penalizações registadas no polo de "+S.polo.nome+" na "+nomeSemana(s).replace("Semana","semana")+".","",
+  const corpo=[CARF_EMAIL.saudacao()+",","","Segue em anexo o ficheiro com as penalizações registadas no polo de "+S.polo.nome+" na "+nomeSemana(s).replace("Semana","semana")+".","",
     "Total de penalizações: "+l.length,"Valor total: "+eur(soma)+(l.some(r=>typeof r.valor!=="number"&&!/^Corte /.test(r.valor))?" (há penalizações sem valor em euros, ver ficheiro)":""),
     ...(()=>{const cd=l.filter(r=>r.valor==="Corte Diária").length,cm=l.filter(r=>r.valor==="Corte Meia Diária").length;return cd||cm?["Cortes de diária: "+[cd?cd+" diária"+(cd>1?"s":"")+" inteira"+(cd>1?"s":""):"",cm?cm+" meia"+(cm>1?"s":"")+" diária"+(cm>1?"s":""):""].filter(Boolean).join(" e ")]:[];})(),""].join("\n");
   return {assunto,corpo};
 }
 $("email").onclick=()=>{
   if(!daSemana(semana).length){msg("msgX","Não há penalizações nesta semana para enviar.",false);return;}
-  const {assunto,corpo}=textoMail(semana),para=((S.config||{}).emailPenalizacoes||"").trim();
-  mailAtual={s:semana,assunto,corpo,para};
-  mailAtual.cc=((S.config||{}).ccPenalizacoes||"").trim();$("mCcCx").hidden=!mailAtual.cc;$("mCc").textContent=mailAtual.cc;
+  const {assunto,corpo}=textoMail(semana),cfg=CARF_EMAIL.config(),para=CARF_EMAIL.enderecos(cfg.emailPenalizacoes).join(", ");
+  mailAtual={s:semana,assunto,corpo,para,...fic(gerarExcel(semana),gerarCsv(semana))};
+  mailAtual.cc=CARF_EMAIL.enderecos(cfg.ccPenalizacoes).join(", ");$("mCcCx").hidden=!mailAtual.cc;$("mCc").textContent=mailAtual.cc;
   $("mParaCx").hidden=!para;$("mPara").textContent=para;$("mAssunto").textContent=assunto;
   ["mCopPara","mCopCc","mCopAss"].forEach(k=>{$(k).textContent="Copiar";$(k).classList.remove("ok");});
-  $("mNota").textContent="O ficheiro vai em CSV (abre diretamente no Excel): a partilha do telemóvel não aceita ficheiros .xlsx. Se precisar do Excel formatado, use Descarregar Excel e anexe-o. Ao abrir o email, o assunto fica copiado: se não aparecer, cole-o."+(para?"":" Este polo ainda não tem email para penalizações definido na gestão.");
+  $("mAbrir").textContent="Abrir email com o ficheiro";
+  $("mNota").textContent=(CARF_EMAIL.IOS?"Vai em anexo o Excel formatado.":"No telemóvel, o ficheiro vai em CSV (abre diretamente no Excel); para o Excel formatado use Descarregar Excel e anexe-o.")+" O assunto fica copiado: se não aparecer no email, cole-o."+(para?"":" Este polo ainda não tem email para penalizações definido na gestão.");
   $("mMsg").textContent="";$("mail").hidden=false;document.body.classList.add("preso");$("mAbrir").focus();
 };
 function fecharMail(){$("mail").hidden=true;document.body.classList.remove("preso");}
 $("mFechar").onclick=fecharMail;
 $("mail").addEventListener("click",e=>{if(e.target===$("mail"))fecharMail();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("mail").hidden)fecharMail();});
-async function botaoCopiar(id,txt){const ok=await copiar(txt);$(id).textContent=ok?"Copiado ✓":"Selecione";$(id).classList.toggle("ok",ok);
+async function botaoCopiar(id,txt){const ok=await CARF_EMAIL.copiar(txt);$(id).textContent=ok?"Copiado ✓":"Selecione";$(id).classList.toggle("ok",ok);
   ["mCopPara","mCopCc","mCopAss"].filter(k=>k!==id).forEach(k=>{$(k).textContent="Copiar";$(k).classList.remove("ok");});}
 $("mCopPara").onclick=()=>botaoCopiar("mCopPara",mailAtual.para);
 $("mCopCc").onclick=()=>botaoCopiar("mCopCc",mailAtual.cc);
 $("mCopAss").onclick=()=>botaoCopiar("mCopAss",mailAtual.assunto);
 $("mXlsx").onclick=()=>{const x=gerarExcel(mailAtual.s);if(x){descarregar(new Blob([x.bytes],{type:MIME_XLSX}),x.nome);$("mMsg").textContent="Excel descarregado: "+x.nome+" (ver em Transferências).";$("mMsg").className="msg ok";}};
 $("mAbrir").onclick=async()=>{
-  const m=mailAtual;if(!m)return;
-  const c=gerarCsv(m.s);if(!c)return;
-  const fic=new File([c.texto],c.nome,{type:"text/csv"});
-  let partilha=false;
-  try{partilha=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[fic],title:m.assunto,text:m.corpo}));}catch(e){}
-  /* a partilha é chamada logo no toque (sem esperas antes), senão o telemóvel recusa */
-  let pr=null;if(partilha){try{pr=navigator.share({title:m.assunto,text:m.corpo,files:[fic]});}catch(e){pr=Promise.reject(e);}pr.catch(()=>{});}
-  const copiado=await copiar(m.assunto);
-  if(copiado){$("mCopAss").textContent="Copiado ✓";$("mCopAss").classList.add("ok");}
-  if(pr){
-    try{await pr;fecharMail();
-      msg("msgX","Email preparado na app escolhida com o ficheiro "+c.nome+"."+(copiado?" O assunto foi copiado — cole-o se não aparecer.":"")+(m.para?" Destinatário: "+m.para+".":""),true);return;}
-    catch(e){if(e&&e.name==="AbortError")return;
-      $("mMsg").textContent="O telemóvel não abriu a partilha ("+(e&&e.name||"erro")+"). Carregue de novo em “Abrir email com o ficheiro”.";$("mMsg").className="msg err";return;}
-  }
-  /* sem partilha de ficheiros: descarrega o Excel e abre o email preenchido para anexar */
-  const x=gerarExcel(m.s);if(x)descarregar(new Blob([x.bytes],{type:MIME_XLSX}),x.nome);
-  const href="mailto:"+encodeURIComponent(m.para).replace(/%2C/gi,",").replace(/%40/g,"@")+"?"+((c=>c?"cc="+encodeURIComponent(c).replace(/%2C/gi,",").replace(/%40/g,"@")+"&":"")(((S.config||{}).ccPenalizacoes||"").trim()))+"subject="+encodeURIComponent(m.assunto)+"&body="+encodeURIComponent(m.corpo);
-  setTimeout(()=>{const a=document.createElement("a");a.href=href;document.body.appendChild(a);a.click();a.remove();},500);
-  fecharMail();msg("msgX","Email aberto com destinatário, assunto e texto. O Excel foi descarregado (ver Transferências): anexe-o ao email.",true);
+  const m=mailAtual;if(!m||m.ocupado)return;m.ocupado=true;
+  const r=await CARF_EMAIL.enviar(m);m.ocupado=false;
+  if(r.copiado&&r.modo!=="mailto"){$("mCopAss").textContent="Copiado ✓";$("mCopAss").classList.add("ok");}
+  if(r.modo==="cancelado")return;
+  if(r.modo==="recusado"){$("mAbrir").textContent="Abrir email e descarregar o Excel";$("mMsg").textContent=CARF_EMAIL.RECUSADO;$("mMsg").className="msg err";return;}
+  fecharMail();
+  if(r.modo==="partilha")msg("msgX","Email preparado na app escolhida com o ficheiro "+m.partilhar[0].name+"."+(r.copiado?" O assunto foi copiado — cole-o se não aparecer.":"")+(m.para?" Destinatário: "+m.para+".":""),true);
+  else msg("msgX","Email aberto com "+(m.para?"destinatário, ":"")+"assunto e texto. O Excel foi descarregado (ver Transferências): anexe-o ao email.",true);
 };
 
 /* Registos de antes do online, que ficaram neste telemóvel */

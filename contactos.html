@@ -209,6 +209,7 @@ select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(
 
 <script src="sjt-listas.js"></script>
 <script src="sjt-online.js"></script>
+<script src="carf-email.js"></script>
 <script src="sjt-leitor.js"></script>
 <script>
 const S=SJT.exigirSessao();
@@ -263,12 +264,11 @@ $("registar").onclick=()=>{
 };
 
 /* ---- Email (sem anexos: abre a app de email com destinatário, assunto e texto) ---- */
-function saudacao(){const h=new Date().getHours();return h<13?"Bom dia":h<20?"Boa tarde":"Boa noite";}
-const destinoEmail=()=>((S.config||{}).emailContactos||"").trim();
+const destinoEmail=()=>CARF_EMAIL.enderecos(CARF_EMAIL.config().emailContactos).join(", ");
 function textoEmail(r){
   const docs=eDocs(r);
   const assunto=(docs?"Pedido de documentos":"Pedido de contacto")+" | "+(r.guia||"sem guia")+(r.cliente?" | "+r.cliente:"");
-  const l=[saudacao()+",","",
+  const l=[CARF_EMAIL.saudacao()+",","",
     docs?"Solicitamos o envio dos documentos referentes à guia abaixo indicada, necessários para podermos efetuar a entrega do volume.":
       "Solicitamos o contacto telefónico do destinatário da guia abaixo indicada, para podermos efetuar a entrega do volume.","",
     "Guia de transporte: "+(r.guia||"—"),"Expedidor: "+(r.cliente||"—")];
@@ -278,11 +278,10 @@ function textoEmail(r){
 }
 function enviarEmail(r){
   const {assunto,corpo}=textoEmail(r),para=destinoEmail();
-  const href="mailto:"+encodeURIComponent(para).replace(/%2C/gi,",").replace(/%40/g,"@")+"?"+((c=>c?"cc="+encodeURIComponent(c).replace(/%2C/gi,",").replace(/%40/g,"@")+"&":"")(((S.config||{}).ccContactos||"").trim()))+"subject="+encodeURIComponent(assunto)+"&body="+encodeURIComponent(corpo);
-  const a=document.createElement("a");a.href=href;document.body.appendChild(a);a.click();a.remove();
-  const atual=BD.find(x=>x.id===r.id)||r;
+  const {cortado}=CARF_EMAIL.abrirMailto({para,cc:CARF_EMAIL.config().ccContactos,assunto,corpo});
   LIG.mudar(r.id,{emailPor:S.nome,emailEm:new Date().toISOString()});
   carregar();assinatura="";render();
+  if(cortado)msg("msgL","O texto do email era comprido: está copiado, cole-o no corpo.",true);
   if(!para)msg("msgL","Este armazém ainda não tem email para pedidos definido na gestão — escreva o destinatário no email.",false);
 }
 
@@ -385,7 +384,7 @@ function zipStore(files){
   for(const p of all){out.set(p,o);o+=p.length;}return out;
 }
 function criarXlsx({titulo,folha,cab,linhas,larguras}){
-  const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const X=s=>CARF_EMAIL.semControlo(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const L="ABCDEFGHIJKLMN",nc=cab.length,ult=3+linhas.length;
   const cel=(r,c,v,s)=>v===""||v==null?`<c r="${L[c]}${r}" s="${s}"/>`:typeof v==="number"?`<c r="${L[c]}${r}" s="${s}"><v>${v}</v></c>`:`<c r="${L[c]}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
   let rows=`<row r="1" ht="26" customHeight="1">`+cab.map((_,c)=>cel(1,c,c?"":titulo,1)).join("")+`</row><row r="2"/>`;

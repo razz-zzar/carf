@@ -123,7 +123,7 @@ body.preso{overflow:hidden}
 .mnota{font-size:13px;color:var(--muted)}
 .mtab{display:flex;flex-direction:column;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .mtab img{width:100%;height:auto;border-radius:6px;background:#fff;min-height:40px}
-.mtab .mcop{align-self:flex-start}
+.mtab-b{display:flex;flex-wrap:wrap;gap:8px}
 /* Saída das viaturas: carga e fotografias */
 .carga{display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:8px;row-gap:6px}
 .carga b{font:600 22px var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
@@ -213,7 +213,7 @@ body.preso{overflow:hidden}
     <div class="mcampo" id="mParaCx"><div class="mrot">Para</div><div class="mval" id="mPara"></div><button type="button" class="mcop" id="mCopPara">Copiar</button></div>
     <div class="mcampo" id="mCcCx"><div class="mrot">CC</div><div class="mval" id="mCc"></div><button type="button" class="mcop" id="mCopCc">Copiar</button></div>
     <div class="mcampo"><div class="mrot">Assunto</div><div class="mval" id="mAssunto"></div><button type="button" class="mcop" id="mCopAss">Copiar</button></div>
-    <div class="mtab"><div class="mrot">Corpo do email — tabela das saídas</div><img id="mTabImg" alt="Tabela das saídas que vai ser colada no email"><button type="button" class="mcop" id="mCopTab">Copiar tabela</button></div>
+    <div class="mtab"><div class="mrot">Corpo do email — tabela das saídas</div><img id="mTabImg" alt="Tabela das saídas que vai ser colada no email"><div class="mtab-b"><button type="button" class="mcop" id="mCopTab">Copiar tabela</button><button type="button" class="mcop" id="mPartTab">Partilhar tabela</button></div></div>
     <div class="mnota" id="mNota"></div>
     <button class="mabrir" id="mAbrir" type="button">Abrir email com o ficheiro</button>
     <div class="acoes2"><button class="btn" id="mFechar" type="button">Fechar</button><button class="btn" id="mXlsx" type="button">Descarregar Excel</button></div>
@@ -223,6 +223,7 @@ body.preso{overflow:hidden}
 
 <script src="sjt-listas.js"></script>
 <script src="sjt-online.js"></script>
+<script src="carf-email.js"></script>
 <script>
 /* Bidiário — recolhas obrigatórias para Algarve, Leiria e Évora.
    As rotas, clientes, horas de recolha e motoristas vêm do armazém (página de gestão).
@@ -591,7 +592,7 @@ function zipStore(files){
   for(const p of all){out.set(p,o);o+=p.length;}return out;
 }
 function criarXlsx(folhas){
-  const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const X=s=>CARF_EMAIL.semControlo(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const L="ABCDEFGHIJ",NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const folha=({titulo,cab,linhas,larguras,pct=[],xml})=>{
     if(xml)return xml;
@@ -608,7 +609,7 @@ function criarXlsx(folhas){
   const bdP=`<border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>`;
   const xf=(f,fi,b,h)=>`<xf numFmtId="0" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center"/></xf>`;
   const styles=`${H}<styleSheet ${NS}><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF1F3B2A"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF1F3B2A"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FF000000"/><name val="Calibri"/></font></fonts><fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("E2EBD5")}${fill("FFFFFF")}${fill("F4F7EF")}${fill("D9D9D9")}${fill("FF0000")}</fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}${bdP}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(1,2,0,"left")}${xf(2,2,1,"center")}${xf(0,3,1,"center")}${xf(0,4,1,"center")}${xf(0,3,1,"center").replace('numFmtId="0"','numFmtId="9"').replace("applyFont",'applyNumberFormat="1" applyFont')}${xf(0,4,1,"center").replace('numFmtId="0"','numFmtId="9"').replace("applyFont",'applyNumberFormat="1" applyFont')}${xf(3,5,2,"center")}${xf(3,3,2,"center")}${xf(3,3,2,"center").replace('numFmtId="0"','numFmtId="10"').replace("applyFont",'applyNumberFormat="1" applyFont')}${xf(3,6,2,"center")}${xf(3,0,2,"left")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  const wb=`${H}<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${folhas.map((f,i)=>`<sheet name="${X(f.folha)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><definedNames>${folhas.map((f,i)=>f.xml?"":`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${X(f.folha)}'!$A$3:$${L[f.cab.length-1]}$${3+f.linhas.length}</definedName>`).join("")}</definedNames></workbook>`;
+  const wb=`${H}<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${folhas.map((f,i)=>`<sheet name="${X(f.folha)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets>${folhas.every(f=>f.xml)?"":"<definedNames>"+folhas.map((f,i)=>f.xml?"":`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${X(f.folha)}'!$A$3:$${L[f.cab.length-1]}$${3+f.linhas.length}</definedName>`).join("")+"</definedNames>"}</workbook>`;
   const R="http://schemas.openxmlformats.org/officeDocument/2006/relationships",P="http://schemas.openxmlformats.org/package/2006/relationships";
   const ct=`${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${folhas.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
   const rels=`${H}<Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
@@ -629,7 +630,7 @@ function criarXlsx(folhas){
 function dadosDia(dia){
   const D=doDia(dia),h=x=>x?hora(x.t):"";
   const rec=[];ROTAS.forEach(r=>{const mo=D.mo[r.k],mot=mo&&mo.nome?mo.nome:(r.motorista||"");
-    (r.clientes.length?r.clientes:[["","",""]]).forEach((c,i)=>rec.push([i?"":(/^\d+$/.test(r.rota)?+r.rota:r.rota),i?"":r.zona,c[0],c[1],c[2],i?"":h(D.ch[r.k]),i?"":h(D.cg[r.k]),i?"":mot]));});
+    (r.clientes.length?r.clientes:[["","",""]]).forEach((c,i)=>rec.push([i?"":(/^[1-9]\d{0,14}$/.test(r.rota)?+r.rota:r.rota),i?"":r.zona,c[0],c[1],c[2],i?"":h(D.ch[r.k]),i?"":h(D.cg[r.k]),i?"":mot]));});
   const vi=VIATURAS.filter(v=>!v.extra||D.sv[v.nome]).map(v=>{const x=D.sv[v.nome];return [v.nome,h(x),x&&x.carga!=null?x.carga/100:"",x?(x.fotos||[]).length:""];});
   const tem=Object.keys(D.cg).length+Object.keys(D.ch).length+Object.keys(D.sv).length>0;
   return {rec,vi,tem};
@@ -638,7 +639,7 @@ function dadosDia(dia){
    Horário de Chegada (saída + tempo de viagem), Ocupação e Foto (a primeira fotografia da carga, dentro da célula) */
 async function folhaSaidas(dia){
   const D=doDia(dia),[y,m,d]=dia.split("-");
-  const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const X=s=>CARF_EMAIL.semControlo(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const cel=(ref,v,st)=>v===""||v==null?`<c r="${ref}" s="${st}"/>`:typeof v==="number"?`<c r="${ref}" s="${st}"><v>${v}</v></c>`:`<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
   const C="BCDEFG",ALT=96,LARG_G=34; /* altura da linha (pontos) e largura da coluna Foto (caracteres) */
   let rows=`<row r="2" ht="22" customHeight="1">${cel("B2","DATA",7)}${cel("C2",d+"/"+m+"/"+y,8)}${["D","E","F","G"].map(c=>cel(c+"2","",11)).join("")}</row>`;
@@ -665,14 +666,14 @@ async function folhaSaidas(dia){
 /* Folha das chegadas, no mesmo estilo: uma linha por rota com o nome da rota, o motorista e a hora de chegada */
 function folhaChegadas(dia){
   const D=doDia(dia),[y,m,d]=dia.split("-");
-  const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const X=s=>CARF_EMAIL.semControlo(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const cel=(ref,v,st)=>v===""||v==null?`<c r="${ref}" s="${st}"/>`:typeof v==="number"?`<c r="${ref}" s="${st}"><v>${v}</v></c>`:`<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
   const C="BCDE";
   let rows=`<row r="2" ht="22" customHeight="1">${cel("B2","DATA",7)}${cel("C2",d+"/"+m+"/"+y,8)}${cel("D2","",11)}${cel("E2","",11)}</row>`;
   rows+=`<row r="3" ht="22" customHeight="1">${[..."BCDE"].map(c=>cel(c+"3","",11)).join("")}</row>`;
   rows+=`<row r="4" ht="24" customHeight="1">`+["Rota","Nome da rota","Motorista","Hora de chegada"].map((t,i)=>cel(C[i]+"4",t,7)).join("")+`</row>`;
   ROTAS.forEach((g,i)=>{const r=5+i,mo=D.mo[g.k],mot=motDe(mo&&mo.nome?mo.nome:(g.motorista||"")).nome;
-    rows+=`<row r="${r}" ht="22" customHeight="1">${cel("B"+r,/^\d+$/.test(g.rota)?+g.rota:g.rota,7)}${cel("C"+r,g.zona,8)}${cel("D"+r,mot,8)}${cel("E"+r,D.cg[g.k]?hora(D.cg[g.k].t):"",8)}</row>`;});
+    rows+=`<row r="${r}" ht="22" customHeight="1">${cel("B"+r,/^[1-9]\d{0,14}$/.test(g.rota)?+g.rota:g.rota,7)}${cel("C"+r,g.zona,8)}${cel("D"+r,mot,8)}${cel("E"+r,D.cg[g.k]?hora(D.cg[g.k].t):"",8)}</row>`;});
   const cols=[[1,3],[2,14],[3,26],[4,28],[5,18]].map(([n,w])=>`<col min="${n}" max="${n}" width="${w}" customWidth="1"/>`).join("");
   const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
   return {folha:"Chegadas",cab:[],linhas:[],xml:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS}><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${rows}</sheetData><mergeCells count="2"><mergeCell ref="D2:E3"/><mergeCell ref="B3:C3"/></mergeCells><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait"/></worksheet>`};
@@ -690,11 +691,16 @@ function gerarCsv(dia){
     ["Rota","Nome da rota","Motorista","Hora de chegada"],...ROTAS.map(g=>{const mo=D.mo[g.k];return [g.rota,g.zona,motDe(mo&&mo.nome?mo.nome:(g.motorista||"")).nome,D.cg[g.k]?hora(D.cg[g.k].t):""];})];
   return {texto:"﻿"+l.map(r=>r.map(v=>q(String(v))).join(";")).join("\r\n")+"\r\n",nome:`bidiario-${y}-${m}-${d}.csv`};
 }
-function descarregarX(x){const url=URL.createObjectURL(new Blob([x.bytes],{type:MIME_XLSX}));const a=document.createElement("a");a.href=url;a.download=x.nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);}
+function descarregarX(x){CARF_EMAIL.descarregar(new Blob([x.bytes],{type:MIME_XLSX}),x.nome);}
 $("excel").onclick=async()=>{try{const x=await gerarExcel($("dia").value||hoje());if(!x){msg("msgX","Ainda não há registos do bidiário neste dia.",false);return;}descarregarX(x);msg("msgX","Excel gerado: "+x.nome+" (ver em Transferências).",true);}catch(err){msg("msgX","Não foi possível gerar o Excel.",false);}};
 
 /* ---- Enviar por email (igual aos Horários; usa o email do bidiário da gestão) ---- */
-function saudacao(){const hh=new Date().getHours();return hh<13?"Bom dia":hh<20?"Boa tarde":"Boa noite";}
+/* Versão em texto da tabela, para o corpo do email quando o telemóvel não deixa copiar a imagem */
+function textoSaidas(dia){
+  const D=doDia(dia),[y,m,d]=dia.split("-");
+  return [CARF_EMAIL.saudacao()+",","","Saídas do dia "+d+"/"+m+"/"+y+" ("+S.polo.nome+"):","",...VIATURAS.filter(v=>!v.extra||D.sv[v.nome]).map(v=>{const x=D.sv[v.nome],c=x?chegadaPrev(v,x):null;
+    return "- "+v.nome+": "+(x?["saída às "+hora(x.t),c?"chegada prevista às "+hora(c):"",x.carga!=null?"ocupação "+x.carga+"%":""].filter(Boolean).join(", "):"sem saída registada");}),""].join("\n");
+}
 function textoMail(dia){
   const [y,m,d]=dia.split("-");
   return {assunto:"Bidiário | "+d+"/"+m+"/"+y+" | "+S.polo.nome,corpo:""};
@@ -727,23 +733,42 @@ async function desenharTabela(dia){
   return await new Promise((ok,nok)=>cv.toBlob(b=>b?ok(b):nok(new Error("Não foi possível desenhar a tabela.")),"image/png"));
 }
 /* Copia a imagem da tabela para colar no email (tem de ser chamada logo no toque do botão) */
+/* Alguns Android (ex. Samsung Internet) não aceitam a imagem "a caminho": usa-se a imagem já pronta quando existe */
 function copiarTabela(){
-  try{if(!navigator.clipboard||!window.ClipboardItem)return Promise.resolve(false);
-    return navigator.clipboard.write([new ClipboardItem({"image/png":mailAtual.png})]).then(()=>true,()=>false);}catch(e){return Promise.resolve(false);}
+  try{if(!navigator.clipboard||!navigator.clipboard.write||!window.ClipboardItem)return Promise.resolve(false);
+    const item=()=>new ClipboardItem({"image/png":mailAtual.pngBlob||mailAtual.png});
+    return navigator.clipboard.write([item()]).then(()=>true,async()=>{
+      try{const b=mailAtual.pngBlob||await mailAtual.png;await navigator.clipboard.write([new ClipboardItem({"image/png":b})]);return true;}catch(e){return false;}});
+  }catch(e){return Promise.resolve(false);}
 }
-async function copiar(t){try{await navigator.clipboard.writeText(t);return true;}catch(e){return false;}}
+/* Alternativa quando não dá para copiar: partilhar a imagem da tabela (guardar, ou enviar para a app de email) */
+async function partilharTabela(){
+  const b=mailAtual.pngBlob||await mailAtual.png,[y,m,d]=mailAtual.dia.split("-");
+  const f=new File([b],"bidiario-saidas-"+d+"-"+m+"-"+y+".png",{type:"image/png"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:mailAtual.assunto});return true;}
+  const u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),15000);return false;
+}
+const FALHOU_COPIA="Este telemóvel não deixou copiar a tabela. Segure o dedo em cima da imagem da tabela (em cima) e escolha “Copiar imagem”; ou use “Partilhar tabela”.";
 let mailAtual=null;
 $("email").onclick=()=>{
   const dia=$("dia").value||hoje();
   if(!dadosDia(dia).tem){msg("msgX","Ainda não há registos do bidiário neste dia.",false);return;}
-  const {assunto,corpo}=textoMail(dia),cfg=S.config||{},para=(cfg.emailBidiario||"").trim(),cc=(cfg.ccBidiario||"").trim();
-  mailAtual={dia,assunto,corpo,para,cc,png:desenharTabela(dia)};
-  mailAtual.png.then(b=>{if(mailAtual&&mailAtual.dia===dia){const u=URL.createObjectURL(b);$("mTabImg").src=u;}}).catch(()=>{});
+  const {assunto,corpo}=textoMail(dia),cfg=CARF_EMAIL.config(),para=CARF_EMAIL.enderecos(cfg.emailBidiario).join(", "),cc=CARF_EMAIL.enderecos(cfg.ccBidiario).join(", ");
+  const m=mailAtual={dia,assunto,corpo,para,cc,png:desenharTabela(dia),corpoSemCopia:textoSaidas(dia),copiarAntes:copiarTabela,anexar:[],partilhar:[]};
+  /* tabela e Excel ficam prontos antes do toque em "Abrir email", senão o telemóvel recusa a partilha */
+  const c=gerarCsv(dia);m.partilhar=[new File([c.texto],c.nome,{type:"text/csv"})];
+  $("mAbrir").disabled=true;$("mAbrir").textContent="A preparar o ficheiro…";
+  const pronto=()=>{if(mailAtual!==m||!$("mAbrir").disabled)return;$("mAbrir").disabled=false;$("mAbrir").textContent="Abrir email com o ficheiro";};
+  const excel=gerarExcel(dia).then(x=>{const f=new File([x.bytes],x.nome,{type:CARF_EMAIL.MIME_XLSX});m.anexar=[f];if(CARF_EMAIL.IOS)m.partilhar=[f];});
+  Promise.allSettled([m.png,excel]).then(pronto);setTimeout(pronto,25000);
+  mailAtual.png.then(b=>{if(mailAtual!==m)return;m.pngBlob=b;
+    /* imagem em data: para que "segurar → Copiar imagem" funcione em qualquer browser */
+    const r=new FileReader();r.onload=()=>{$("mTabImg").src=r.result;};r.readAsDataURL(b);}).catch(()=>{if(mailAtual===m){$("mMsg").textContent="Não foi possível desenhar a tabela: o email leva as saídas em texto.";$("mMsg").className="msg err";}});
   $("mTabImg").removeAttribute("src");
   $("mCcCx").hidden=!cc;$("mCc").textContent=cc;$("mParaCx").hidden=!para;$("mPara").textContent=para;$("mAssunto").textContent=assunto;
   ["mCopPara","mCopCc","mCopAss"].forEach(k=>{$(k).textContent="Copiar";$(k).classList.remove("ok");});$("mCopTab").textContent="Copiar tabela";$("mCopTab").classList.remove("ok");
-  $("mNota").textContent="Ao abrir o email, a tabela fica copiada: toque no corpo do email e escolha Colar. Vai anexado só o ficheiro (CSV, que abre no Excel — a partilha do telemóvel não aceita .xlsx; para o Excel formatado use Descarregar Excel). Se o assunto não aparecer, copie-o em cima."+(para?"":" Este armazém ainda não tem email para o bidiário definido na gestão.");
-  $("mMsg").textContent="";$("mail").hidden=false;document.body.classList.add("preso");$("mAbrir").focus();
+  $("mNota").textContent="Ao abrir o email, a tabela fica copiada: toque no corpo do email e escolha Colar. "+(CARF_EMAIL.IOS?"Vai anexado o Excel.":"No telemóvel vai anexado o ficheiro CSV, que abre no Excel; para o Excel formatado use Descarregar Excel.")+" Se o assunto não aparecer, copie-o em cima."+(para?"":" Este armazém ainda não tem email para o bidiário definido na gestão.");
+  $("mMsg").textContent="";$("mail").hidden=false;document.body.classList.add("preso");$("mFechar").focus({preventScroll:true});
 };
 function fecharMail(){$("mail").hidden=true;document.body.classList.remove("preso");}
 $("mFechar").onclick=fecharMail;
@@ -751,31 +776,24 @@ $("mail").addEventListener("click",e=>{if(e.target===$("mail"))fecharMail();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("mail").hidden)fecharMail();});
 const BOT_COP=["mCopPara","mCopCc","mCopAss","mCopTab"];
 function marcarCop(id,ok){BOT_COP.forEach(k=>{$(k).textContent=k===id?(ok?"Copiado ✓":(k==="mCopTab"?"Não deu":"Selecione")):(k==="mCopTab"?"Copiar tabela":"Copiar");$(k).classList.toggle("ok",k===id&&ok);});}
-async function botaoCopiar(id,txt){marcarCop(id,await copiar(txt));}
+async function botaoCopiar(id,txt){marcarCop(id,await CARF_EMAIL.copiar(txt));}
 $("mCopPara").onclick=()=>botaoCopiar("mCopPara",mailAtual.para);
 $("mCopCc").onclick=()=>botaoCopiar("mCopCc",mailAtual.cc);
 $("mCopAss").onclick=()=>botaoCopiar("mCopAss",mailAtual.assunto);
 $("mCopTab").onclick=async()=>{const ok=await copiarTabela();marcarCop("mCopTab",ok);
-  $("mMsg").textContent=ok?"Tabela copiada: no email, toque no corpo e escolha Colar.":"Este telemóvel/browser não deixa copiar imagens. Use o Chrome, ou o Outlook no PC.";$("mMsg").className="msg "+(ok?"ok":"err");};
-$("mXlsx").onclick=async()=>{const x=await gerarExcel(mailAtual.dia);if(x){descarregarX(x);$("mMsg").textContent="Excel descarregado: "+x.nome+" (ver em Transferências).";$("mMsg").className="msg ok";}};
-const mailEnc=t=>encodeURIComponent(t).replace(/%2C/gi,",").replace(/%40/g,"@");
+  $("mMsg").textContent=ok?"Tabela copiada: no email, toque no corpo e escolha Colar.":FALHOU_COPIA;$("mMsg").className="msg "+(ok?"ok":"err");};
+$("mPartTab").onclick=async()=>{try{const p=await partilharTabela();$("mMsg").textContent=p?"Tabela partilhada.":"A imagem da tabela foi descarregada (ver Transferências).";$("mMsg").className="msg ok";}
+  catch(e){if(e&&e.name==="AbortError")return;$("mMsg").textContent="Não foi possível partilhar a tabela.";$("mMsg").className="msg err";}};
+$("mXlsx").onclick=async()=>{const x=await gerarExcel(mailAtual.dia).catch(()=>null);if(!x){$("mMsg").textContent="Não foi possível gerar o Excel.";$("mMsg").className="msg err";}else{descarregarX(x);$("mMsg").textContent="Excel descarregado: "+x.nome+" (ver em Transferências).";$("mMsg").className="msg ok";}};
 $("mAbrir").onclick=async()=>{
-  const m=mailAtual;if(!m)return;const c=gerarCsv(m.dia);if(!c)return;
-  const fic=new File([c.texto],c.nome,{type:"text/csv"});
-  /* primeiro copia a tabela (no mesmo toque), depois abre a partilha só com o ficheiro */
-  const pc=copiarTabela();
-  let partilha=false;try{partilha=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[fic],title:m.assunto}));}catch(e){}
-  let pr=null;if(partilha){try{pr=navigator.share({title:m.assunto,files:[fic]});}catch(e){pr=Promise.reject(e);}pr.catch(()=>{});}
-  const copiou=await pc;marcarCop("mCopTab",copiou);
-  const dica=copiou?" A tabela está copiada: toque no corpo do email e escolha Colar.":" Não foi possível copiar a tabela neste telemóvel.";
-  if(pr){
-    try{await pr;fecharMail();msg("msgX","Email preparado com o ficheiro "+c.nome+"."+dica+(m.para?" Destinatário: "+m.para+".":""),true);return;}
-    catch(e){if(e&&e.name==="AbortError")return;$("mMsg").textContent="O telemóvel não abriu a partilha ("+(e&&e.name||"erro")+"). Carregue de novo em “Abrir email com o ficheiro”.";$("mMsg").className="msg err";return;}
-  }
-  const x=await gerarExcel(m.dia);if(x)descarregarX(x);
-  const href="mailto:"+mailEnc(m.para)+"?"+(m.cc?"cc="+mailEnc(m.cc)+"&":"")+"subject="+encodeURIComponent(m.assunto);
-  setTimeout(()=>{const a=document.createElement("a");a.href=href;document.body.appendChild(a);a.click();a.remove();},500);
-  fecharMail();msg("msgX","Email aberto com destinatário e assunto. O Excel foi descarregado (ver Transferências): anexe-o ao email."+dica,true);
+  const m=mailAtual;if(!m||m.ocupado)return;m.ocupado=true;
+  const r=await CARF_EMAIL.enviar(m);m.ocupado=false;marcarCop("mCopTab",r.copiado);
+  if(r.modo==="cancelado")return;
+  if(r.modo==="recusado"){$("mAbrir").textContent="Abrir email e descarregar o Excel";$("mMsg").textContent=CARF_EMAIL.RECUSADO;$("mMsg").className="msg err";return;}
+  const dica=r.copiado?" A tabela está copiada: toque no corpo do email e escolha Colar.":CARF_EMAIL.IOS&&r.modo==="partilha"?" Não foi possível copiar a tabela: volte a “Enviar Excel por email” e use “Partilhar tabela”.":" Não foi possível copiar a tabela: as saídas foram em texto no corpo do email.";
+  fecharMail();
+  if(r.modo==="partilha")msg("msgX","Email preparado com o ficheiro "+m.partilhar[0].name+"."+dica+(m.para?" Destinatário: "+m.para+".":""),true);
+  else msg("msgX","Email aberto com "+(m.para?"destinatário e ":"")+"assunto."+(m.anexar.length?" O Excel foi descarregado (ver Transferências): anexe-o ao email.":" O Excel não ficou pronto a tempo: use “Exportar Excel do dia” e anexe-o.")+dica,!!m.anexar.length);
 };
 
 SJT.barra(LIG,document.querySelector("header"));

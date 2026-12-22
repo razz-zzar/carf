@@ -1,7 +1,7 @@
 /* OPS CARF — aspeto (ver carf-tema.js).
    LETRA: Inter em tudo (variáveis --body, --display e --mono definidas pelo carf-tema.js).
    CORES: html[data-tema=classico|claro|carf|carf-escuro], escolhidas na roda de definições do hub.
-          "classico" (Original) = cores de origem de cada página.
+          Sem escolha feita usa-se "carf". "classico" (Original) = cores de origem de cada página.
    Os seletores html[…] ganham às variáveis :root de cada página. */
 
 /* =====================================================================
@@ -56,10 +56,10 @@ html[data-tema="carf-escuro"]{
 /* acabamentos comuns aos temas claros (Claro e CARF) */
 html[data-tema="claro"] header:not(.top),html[data-tema="carf"] header:not(.top){border-bottom:1px solid var(--line)}
 html[data-tema="claro"] h2,html[data-tema="claro"] .entrar h2{color:var(--fg)}
-html[data-tema="claro"] section.card,html[data-tema="claro"] .entrar,html[data-tema="claro"] .sessao,html[data-tema="claro"] .app,
-html[data-tema="carf"] section.card,html[data-tema="carf"] .entrar,html[data-tema="carf"] .sessao,html[data-tema="carf"] .app{box-shadow:var(--sombra)}
+html[data-tema="claro"] section.card,html[data-tema="claro"] .entrar,html[data-tema="claro"] .app,
+html[data-tema="carf"] section.card,html[data-tema="carf"] .entrar,html[data-tema="carf"] .app{box-shadow:var(--sombra)}
 html[data-tema="claro"] section.card,html[data-tema="carf"] section.card{border-radius:14px}
-html[data-tema="claro"] .top,html[data-tema="carf"] .top{border-bottom-width:4px;border-bottom-color:var(--brand)}
+html[data-tema="claro"] .top,html[data-tema="carf"] .top{border-bottom-width:3px;border-bottom-color:var(--brand)}
 html[data-tema="claro"] input:not([type=checkbox]):not([type=radio]),html[data-tema="claro"] select,html[data-tema="claro"] textarea,
 html[data-tema="carf"] input:not([type=checkbox]):not([type=radio]),html[data-tema="carf"] select,html[data-tema="carf"] textarea{background-color:#fbfcfc}
 html[data-tema="claro"] input:focus,html[data-tema="claro"] select:focus,html[data-tema="claro"] textarea:focus{box-shadow:0 0 0 3px rgba(77,122,23,.15)}
@@ -79,3 +79,151 @@ html[data-tema="carf"] #barra,html[data-tema="carf-escuro"] #barra{background:li
 html[data-tema="carf-escuro"] .top{border-bottom-width:3px;border-bottom-color:var(--brand)}
 html[data-tema="carf-escuro"] section.card{border-radius:14px}
 html[data-tema="carf-escuro"] input:focus,html[data-tema="carf-escuro"] select:focus,html[data-tema="carf-escuro"] textarea:focus{box-shadow:0 0 0 3px rgba(63,155,158,.25)}
+
+/* =====================================================================
+   ESTRUTURA (todas as páginas, todos os temas)
+   Cabeçalho compacto, rótulos em letra normal, cantos e espaços iguais em
+   todas as apps, etiquetas de estado suaves. As páginas trazem os seus
+   próprios estilos; aqui só se uniformiza o aspeto.
+   ===================================================================== */
+html:root{
+  --r-g:16px; --r-m:12px; --r-p:10px;
+  --mau-bg:rgba(224,87,79,.18); --mau-fg:#ffa49c;
+  --avi-bg:rgba(224,168,79,.18); --avi-fg:#f5c67c;
+  --bom-bg:rgba(185,212,6,.14); --bom-fg:#cfe63f;
+  --suave:rgba(185,212,6,.12);
+}
+html[data-tema="carf-escuro"]{--bom-bg:rgba(63,155,158,.22);--bom-fg:#8fd3d5;--suave:rgba(63,155,158,.16)}
+html[data-tema="claro"],html[data-tema="carf"]{
+  --mau-bg:#fdecea; --mau-fg:#a32a1f; --avi-bg:#fdf1d8; --avi-fg:#7d4f00;
+  --bom-bg:#e9f3da; --bom-fg:#3b5f10; --suave:#eef5e2;
+}
+html[data-tema="carf"]{--bom-bg:#e0f1f1;--bom-fg:#005f63;--suave:#e9f5f5}
+
+/* --- cabeçalho das apps --- */
+html:root .wrap{gap:16px}
+html:root .wrap>header{padding-block:calc(12px + env(safe-area-inset-top,0px)) 12px;border-bottom-width:1px;flex-wrap:nowrap;gap:10px}
+html[data-tema="carf"] .wrap>header,html[data-tema="carf-escuro"] .wrap>header{border-bottom:2px solid var(--brand)}
+html:root .wrap>header .brand{gap:12px;flex:1 1 auto}
+html:root .logo{height:36px;max-width:78px;object-fit:contain;padding:4px 7px;border-radius:9px}
+html[data-tema="claro"] .logo,html[data-tema="carf"] .logo{border:1px solid var(--line)}
+html:root header:not(.top) h1{font-size:19px;line-height:1.2;letter-spacing:-.015em;text-wrap:balance}
+html:root .voltar{min-height:28px;font-size:14px}
+html:root .datebox{flex:none}
+html:root .datebox input{border-radius:var(--r-p);padding:9px 8px;font-size:14px;font-weight:600;max-width:134px}
+html:root .sjt-barra{font-family:var(--body);padding-top:0;margin-top:-4px}
+
+/* --- cartões e títulos --- */
+html:root section.card,html:root .card{border-radius:var(--r-g);padding:18px 16px}
+html:root h2{font-size:17px;letter-spacing:-.01em}
+html:root section.card>h2,html:root .card h2,html[data-tema] .entrar h2{color:var(--fg)}
+html:root .editar h2{color:var(--amber)}
+html:root h2 span{font-size:13px;font-weight:600}
+/* linha de mensagens vazia: não deixa um buraco no cartão */
+html:root section.card>.msg:empty,html:root .mjan>.msg:empty,html:root .resumo>.msg:empty,html:root .dl>.msg:empty{min-height:0;margin-top:-14px}
+
+/* --- rótulos: letra normal em vez de maiúsculas --- */
+html:root .campo label,html:root .field label,html:root .field .lbl,html:root label,html:root .lbl,html:root .entrar label,html:root .resumo dt,
+html:root .mrot,html:root .ed-rot,html:root .pend-h,html:root .sec-t,html:root .stat span,html:root .sem-tot span,html:root .num small,
+html:root .r .vol small,html:root .r .sub,html:root .oc .ref small,html:root .oc .cli .rot,html:root .oc .mot,html:root .sub{
+  text-transform:none!important;letter-spacing:0!important;font-size:13px!important;font-weight:600}
+html:root .stat span,html:root .sem-tot span{font-weight:500;line-height:1.3}
+html:root label.chk{font-size:15px!important;font-weight:500}
+html:root .oc .tipo,html:root .m .quem,html:root .v .marca,html:root .volta-h strong,html:root .pneu-h,html:root .sem-txt b,html:root .grupo-h,html:root .dia-h,html:root .ver-top b{text-transform:none;letter-spacing:-.005em}
+html:root .oc .tipo,html:root .m .quem,html:root .v .marca{font-size:16px}
+html:root .grupo-h,html:root .dia-h{font-size:14px}
+html:root .grupo-h b{font-size:14px}
+html:root .sem-txt{text-align:center}
+html:root .sem-txt b{font-size:15px;line-height:1.25}
+
+/* --- campos --- */
+html:root .campo input,html:root .campo select,html:root .campo textarea,html:root .field input,html:root .entrar input,html:root .procura,html:root .gerar input,html:root .resolver textarea,html:root .resolver input,html:root .responder textarea{border-radius:var(--r-p)}
+html:root div.procura{border-radius:0}
+html:root .campo input,html:root .campo select,html:root .campo textarea,html:root .field input[type=text],html:root .entrar input{font-size:16px}
+html:root .stepper input{font-size:19px}
+html:root .stepper button,html:root .scan-mini,html:root .semana button,html:root .sem-txt{border-radius:var(--r-p)}
+html:root ::placeholder{color:var(--muted);opacity:.75;font-weight:400}
+
+/* --- botões --- */
+html:root .registar,html:root .btn,html:root .entrar .ok,html:root .mabrir,html:root .botoes .sec,html:root .pergunta button{font-size:16px;font-weight:600;border-radius:var(--r-m);min-height:50px;padding:13px 14px}
+html:root .btn:not(.enviar):not(.btn-main):not(.perigo),html:root .botoes .sec,html:root .pergunta button:not(.p),html:root .foto-btn.sec,html:root .b-rev,html:root .oficinaB{border-width:1px}
+html:root .chegou{font-weight:600;border-radius:var(--r-m);padding:13px 16px}
+html:root .guardar,html:root .foto-btn,html:root .acoes button,html:root .resolver button,html:root .responder button{font-size:15px;font-weight:600;border-radius:var(--r-p)}
+html:root .oc .acoes button,html:root .m .acoes button{font-size:14px;padding:9px 13px;min-height:42px}
+html:root .m .acoes button.p{font-weight:600}
+html:root .anular,html:root .del,html:root .pequenos button,html:root .polo button,html:root .mcop{border-radius:var(--r-p)}
+html:root .fbtn,html:root .btn-scan,html:root .scan-mini{border:1px solid transparent;background:var(--suave)}
+html:root .fbtn,html:root .btn-scan{font-size:15px;font-weight:600;border-radius:var(--r-m)}
+html:root .fbtn.sec{border-color:var(--line);background:transparent}
+html:root button:not(:disabled):active{filter:brightness(.94)}
+/* ligações de texto: sem o sublinhado carregado */
+html:root .indicar,html:root .lk,html:root .lapis{text-decoration-thickness:1px;text-decoration-color:var(--line)}
+@media (hover:hover){
+  html:root button:not(:disabled):hover,html:root a.ligar:hover{filter:brightness(1.06)}
+  html[data-tema="claro"] button:not(:disabled):hover,html[data-tema="carf"] button:not(:disabled):hover{filter:brightness(.97)}
+}
+
+/* --- separadores e filtros --- */
+html:root .abas{border-radius:var(--r-m);padding:4px;gap:4px}
+html:root .abas button{font-size:15px;font-weight:600;border-radius:9px;padding:11px 8px;min-height:44px}
+html:root .chip,html:root .tog{font-weight:500}
+html:root .chip[aria-pressed=true],html:root .tog[aria-pressed=true]{font-weight:600}
+html:root .tog{border-radius:var(--r-m)}
+html:root .filtro .tog{border-radius:999px}
+
+/* --- números do dia --- */
+html:root .summary,html:root .sem-tot{gap:10px}
+html:root .stat,html:root .sem-tot div{border-left:0;padding:11px 12px;border-radius:var(--r-m);background:var(--bg);min-width:0}
+html:root .stat b,html:root .sem-tot b{font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-.02em}
+html:root .sem-tot b{font-size:20px;white-space:nowrap}
+html:root .sem-tot b.peq{font-size:16px;white-space:normal}
+html:root .stat:not(.falta) b{color:var(--green)}
+
+/* --- linhas das listas --- */
+html:root .v,html:root .r,html:root .oc,html:root .m,html:root .opcG,html:root .polo,html:root .mcampo,html:root .mtab,html:root .pneu:not(span){border-radius:var(--r-m)}
+html:root .num{font-size:23px;letter-spacing:-.02em}
+html:root .num.txt{font-size:19px}
+html:root .r .vol,html:root .volta-h strong{font-size:18px}
+html:root .hora{font-size:19px}
+html:root .oc,html:root .m{border-left-width:3px}
+html:root .item{border-radius:var(--r-p)}
+html:root .hint,html:root .dica,html:root .nota,html:root .mnota{line-height:1.5}
+
+/* --- etiquetas de estado --- */
+html:root .prev .d,html:root .d,html:root .est.aberta,html:root .est.resolvida,html:root .etq,html:root .etqIA,html:root span.tag,html:root span.pneu,html:root .auto{
+  font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;border-radius:999px;padding:3px 9px;line-height:1.35}
+html:root span.pneu{padding:2px 9px 2px 4px}
+html:root .d.mau,html:root .prev .d.mau,html:root .est.aberta,html:root .tag.imp{background:var(--mau-bg);color:var(--mau-fg)}
+html:root .d.aviso,html:root .prev .d.aviso,html:root .etq.of,html:root .tag.fix{background:var(--avi-bg);color:var(--avi-fg)}
+html:root .d.bom,html:root .prev .d.bom,html:root .est.resolvida,html:root .etqIA:not(.sem),html:root .tag.nova,html:root .auto,html:root span.pneu{background:var(--bom-bg);color:var(--bom-fg)}
+html:root .oc .res,html:root .novas,html:root .escolhido{background:var(--suave)}
+html:root .novas,html:root .escolhido{border-color:transparent}
+
+/* --- janelas --- */
+html:root .mjan,html:root .resumo,html:root .folha,html:root dialog{border:1px solid var(--line);border-radius:20px}
+html:root .mveu,html:root .veu,html:root .veuD{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+html[data-tema="claro"] .mveu,html[data-tema="carf"] .mveu,html[data-tema="claro"] dialog::backdrop,html[data-tema="carf"] dialog::backdrop{background:rgba(16,28,28,.45)}
+html[data-tema="claro"] .mjan,html[data-tema="carf"] .mjan,html[data-tema="claro"] dialog,html[data-tema="carf"] dialog{box-shadow:0 16px 48px rgba(10,30,30,.22)}
+@media (min-width:640px){html:root .mveu,html:root .veu,html:root .veuD{align-items:center}}
+
+/* --- computador: um pouco mais de largura --- */
+@media (min-width:760px){
+  html:root .wrap{max-width:680px}
+  html:root section.card,html:root .card{padding:22px}
+}
+
+/* --- pormenores --- */
+html[data-tema="claro"] .mat,html[data-tema="carf"] .mat{background:#fff;box-shadow:0 0 0 1px var(--line)}
+html:root .stat span,html:root .sem-tot span{display:block}
+html:root .est.aberta,html:root .est.resolvida,html:root span.tag{display:inline-block;text-transform:lowercase}
+html:root .est.aberta::first-letter,html:root .est.resolvida::first-letter,html:root span.tag::first-letter{text-transform:uppercase}
+html:root .card>.msg:empty{min-height:0;margin-top:-14px}
+/* seta das listas de escolha (o fundo dos campos escondia-a) */
+html:root .campo select{padding-right:38px;background-repeat:no-repeat;background-size:6px 6px;background-position:calc(100% - 20px) 55%,calc(100% - 14px) 55%;
+  background-image:linear-gradient(45deg,transparent 50%,var(--green) 50%),linear-gradient(135deg,var(--green) 50%,transparent 50%)}
+html:root .mjan h2,html:root .resumo h2,html:root dialog h2,html:root .folha h2{color:var(--fg)}
+html:root .botoes .sec{text-transform:none;letter-spacing:0;font-family:var(--body);display:flex;align-items:center;justify-content:center}
+html:root .mabrir:disabled{opacity:.6;cursor:default}
+html:root .gT,html:root .rotL,html:root .rec.cab span,html:root .viat.cab span{text-transform:none;letter-spacing:0}
+html:root .gT{font-size:16px}
+html:root .chk input{flex:none}

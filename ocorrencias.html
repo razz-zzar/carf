@@ -243,6 +243,7 @@ select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(
 
 <script src="sjt-listas.js"></script>
 <script src="sjt-online.js"></script>
+<script src="carf-email.js"></script>
 <script src="sjt-leitor.js"></script>
 <script>
 const S=SJT.exigirSessao();
@@ -461,40 +462,45 @@ document.addEventListener("keydown",e=>{if($("ver").hidden)return;if(e.key==="Es
    o destinatário escolhe-se na app de email (o endereço do polo fica copiado para colar).
    Sem partilha de ficheiros (ex. alguns computadores): abre o email com destinatário, assunto e texto
    e descarrega as fotografias para anexar à mão. */
-function saudacao(){const h=new Date().getHours();return h<13?"Bom dia":h<20?"Boa tarde":"Boa noite";}
-const destinoEmail=()=>((S.config||{}).emailOcorrencias||"").trim();
+const destinoEmail=()=>CARF_EMAIL.enderecos(CARF_EMAIL.config().emailOcorrencias).join(", ");
+const FRASE_FOTOS="Seguem em anexo as fotografias do volume.";
 function textoEmail(r){
   const assunto="Volume danificado | "+(r.guia||"sem guia")+" | "+(r.cliente||"sem expedidor");
-  const l=[saudacao()+",","",
+  const l=[CARF_EMAIL.saudacao()+",","",
     "Informamos que o volume abaixo indicado se encontra danificado"+(r.tipo&&/embalagem/i.test(r.tipo)?" (embalagem aberta/danificada)":"")+", conforme verificado no armazém de "+S.polo.nome+".","",
     "Guia de transporte: "+(r.guia||"—"),"Expedidor: "+(r.cliente||"—"),"Volumes afetados: "+(r.volumes||1),"",
     "Descrição: "+String(r.descricao||"").replace(/\s*\n\s*/g," "),""];
-  if((r.fotos||[]).length)l.push("Seguem em anexo as fotografias do volume.","");
+  if((r.fotos||[]).length)l.push(FRASE_FOTOS,"");
   l.push("Pedimos que contactem o expedidor para perceber se o volume deve ser entregue no estado em que se encontra ou devolvido e, caso seja necessário, que seja enviada a reposição.","");
   return {assunto,corpo:l.join("\n")};
 }
-async function copiar(t){try{await navigator.clipboard.writeText(t);return true;}catch(e){return false;}}
 /* O assunto passado na partilha nem sempre chega à app de email (depende do telemóvel, do browser
    e de haver só uma fotografia). Por isso a janela mostra o Para e o Assunto para copiar, e ao abrir
    o email o assunto fica já copiado. */
 let mailAtual=null;
 async function enviarEmail(r){
   const {assunto,corpo}=textoEmail(r),para=destinoEmail();
-  mailAtual={r,assunto,corpo,para,ficheiros:null,aviso:""};
-  mailAtual.cc=((S.config||{}).ccOcorrencias||"").trim();$("mCcCx").hidden=!mailAtual.cc;$("mCc").textContent=mailAtual.cc;
+  const m=mailAtual={r,assunto,corpo,para,ficheiros:null,aviso:"",partilhar:[],anexar:[]};
+  mailAtual.cc=CARF_EMAIL.enderecos(CARF_EMAIL.config().ccOcorrencias).join(", ");$("mCcCx").hidden=!mailAtual.cc;$("mCc").textContent=mailAtual.cc;
   $("mParaCx").hidden=!para;$("mPara").textContent=para;$("mAssunto").textContent=assunto;
   ["mCopPara","mCopCc","mCopAss"].forEach(k=>{$(k).textContent="Copiar";$(k).classList.remove("ok");});
   const n=(r.fotos||[]).length;
-  $("mAbrir").textContent=n?"Abrir email com "+(n===1?"a fotografia":"as "+n+" fotografias"):"Abrir email";
   $("mSemFotos").hidden=!n;
   $("mNota").textContent="Ao abrir o email, o assunto fica copiado: se não aparecer, toque no campo Assunto e cole."+(para?"":" Este polo ainda não tem email para ocorrências definido na gestão — escreva o destinatário.");
-  $("mMsg").textContent="";$("mail").hidden=false;document.body.classList.add("preso");$("mAbrir").focus();
+  $("mMsg").textContent="";$("mail").hidden=false;document.body.classList.add("preso");$("mFechar").focus({preventScroll:true});
+  /* as fotografias ficam prontas antes do toque em "Abrir email", senão o telemóvel recusa a partilha */
+  $("mAbrir").disabled=n>0;$("mAbrir").textContent=n?"A preparar as fotografias…":"Abrir email";
+  if(!n)return;
+  const fs=await ficheirosDe(m);if(mailAtual!==m)return;
+  m.partilhar=m.anexar=fs;$("mAbrir").disabled=false;
+  $("mAbrir").textContent=!fs.length?"Abrir email":"Abrir email com "+(fs.length===1?"a fotografia":"as "+fs.length+" fotografias");
+  if(m.aviso){$("mMsg").textContent=m.aviso.trim();$("mMsg").className="msg err";}
 }
 function fecharMail(){$("mail").hidden=true;document.body.classList.remove("preso");}
 $("mFechar").onclick=fecharMail;
 $("mail").addEventListener("click",e=>{if(e.target===$("mail"))fecharMail();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("mail").hidden)fecharMail();});
-async function botaoCopiar(id,txt){const ok=await copiar(txt);$(id).textContent=ok?"Copiado ✓":"Selecione";$(id).classList.toggle("ok",ok);
+async function botaoCopiar(id,txt){const ok=await CARF_EMAIL.copiar(txt);$(id).textContent=ok?"Copiado ✓":"Selecione";$(id).classList.toggle("ok",ok);
   ["mCopPara","mCopCc","mCopAss"].filter(k=>k!==id).forEach(k=>{$(k).textContent="Copiar";$(k).classList.remove("ok");});}
 $("mCopPara").onclick=()=>botaoCopiar("mCopPara",mailAtual.para);
 $("mCopCc").onclick=()=>botaoCopiar("mCopCc",mailAtual.cc);
@@ -502,44 +508,26 @@ $("mCopAss").onclick=()=>botaoCopiar("mCopAss",mailAtual.assunto);
 async function ficheirosDe(m){
   if(m.ficheiros)return m.ficheiros;
   const fs=[],faltam=[];
-  for(const [i,fid] of (m.r.fotos||[]).entries()){
-    try{const b=await FOTOS.blob(fid);fs.push(new File([b],"volume-danificado-"+String(m.r.guia||"sem-guia").replace(/[^\w-]+/g,"_")+"-"+(i+1)+".jpg",{type:"image/jpeg"}));}
+  const bl=await Promise.all((m.r.fotos||[]).map(fid=>FOTOS.blob(fid).catch(()=>null)));
+  for(const [i,b] of bl.entries()){
+    try{if(!b)throw 0;fs.push(new File([b],"volume-danificado-"+String(m.r.guia||"sem-guia").replace(/[^\w-]+/g,"_")+"-"+(i+1)+".jpg",{type:"image/jpeg"}));}
     catch(e){faltam.push(i+1);}
   }
-  m.aviso=faltam.length?" Atenção: "+(faltam.length===1?"a fotografia "+faltam[0]+" ainda não está disponível":"as fotografias "+faltam.join(", ")+" ainda não estão disponíveis")+" (tirada noutro telemóvel e ainda não enviada).":"";
+  m.aviso=faltam.length?" Atenção: "+(faltam.length===1?"a fotografia "+faltam[0]+" ainda não está disponível":"as fotografias "+faltam.join(", ")+" ainda não estão disponíveis")+".":"";
   m.ficheiros=fs;return fs;
 }
-$("mAbrir").onclick=async()=>{
-  const m=mailAtual;if(!m)return;
-  $("mAbrir").disabled=true;$("mMsg").textContent="A preparar…";$("mMsg").className="msg ok";
-  const fs=await ficheirosDe(m);
-  let partilha=false;
-  try{partilha=fs.length>0&&!!(navigator.share&&navigator.canShare&&navigator.canShare({files:fs,title:m.assunto,text:m.corpo}));}catch(e){}
-  const copiado=await copiar(m.assunto);
-  if(copiado){$("mCopAss").textContent="Copiado ✓";$("mCopAss").classList.add("ok");$("mCopPara").textContent="Copiar";$("mCopPara").classList.remove("ok");$("mCopCc").textContent="Copiar";$("mCopCc").classList.remove("ok");}
-  $("mAbrir").disabled=false;
-  if(partilha){
-    try{
-      await navigator.share({title:m.assunto,text:m.corpo,files:fs});
-      marcarEmail(m.r);fecharMail();
-      msg("msgL","Email preparado na app escolhida."+(copiado?" O assunto foi copiado — cole-o se não aparecer.":"")+(m.para?" Destinatário: "+m.para+".":"")+m.aviso,!m.aviso);
-    }catch(e){
-      if(e&&e.name==="AbortError"){$("mMsg").textContent="";return;}
-      fecharMail();abrirMailto(m.r,m.assunto,m.corpo,m.para,fs,m.aviso);
-    }
-    return;
-  }
-  fecharMail();abrirMailto(m.r,m.assunto,m.corpo,m.para,fs,m.aviso);
-};
-$("mSemFotos").onclick=()=>{const m=mailAtual;if(!m)return;fecharMail();abrirMailto(m.r,m.assunto,m.corpo,m.para,[],"");};
-function abrirMailto(r,assunto,corpo,para,ficheiros,aviso){
-  /* Descarrega as fotografias para anexar à mão e abre o email já escrito */
-  ficheiros.forEach((f,i)=>setTimeout(()=>{const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),15000);},i*400));
-  const href="mailto:"+encodeURIComponent(para).replace(/%2C/gi,",").replace(/%40/g,"@")+"?"+((c=>c?"cc="+encodeURIComponent(c).replace(/%2C/gi,",").replace(/%40/g,"@")+"&":"")(((S.config||{}).ccOcorrencias||"").trim()))+"subject="+encodeURIComponent(assunto)+"&body="+encodeURIComponent(corpo);
-  setTimeout(()=>{const a=document.createElement("a");a.href=href;document.body.appendChild(a);a.click();a.remove();},ficheiros.length*400+100);
-  marcarEmail(r);
-  msg("msgL","Email aberto com destinatário, assunto e texto."+(ficheiros.length?" As fotografias foram descarregadas (ver Transferências): anexe-as ao email.":"")+aviso,!aviso);
+async function abrirEmail(m,semFotos){
+  if(!m||m.ocupado)return;m.ocupado=true;
+  const r=semFotos?{modo:"mailto",copiado:false,...CARF_EMAIL.abrirMailto({...m,corpo:m.corpo.replace(FRASE_FOTOS+"\n\n","")},[])}:await CARF_EMAIL.enviar(m);
+  m.ocupado=false;
+  if(r.modo==="cancelado")return;
+  if(r.modo==="recusado"){$("mAbrir").textContent="Abrir email e descarregar fotografias";$("mMsg").textContent="O telemóvel não deixou partilhar as fotografias. Carregue outra vez no botão: o email abre já escrito e as fotografias ficam em Transferências, para as anexar.";$("mMsg").className="msg err";return;}
+  marcarEmail(m.r);fecharMail();const av=semFotos?"":m.aviso;
+  if(r.modo==="partilha")msg("msgL","Email preparado na app escolhida."+(r.copiado?" O assunto foi copiado — cole-o se não aparecer.":"")+(m.para?" Destinatário: "+m.para+".":"")+av,!av);
+  else msg("msgL","Email aberto com "+(m.para?"destinatário, ":"")+"assunto e texto."+(r.cortado?" O texto era comprido: está copiado, cole-o no corpo.":"")+(!semFotos&&m.anexar.length?" As fotografias foram descarregadas (ver Transferências): anexe-as ao email.":"")+av,!av);
 }
+$("mAbrir").onclick=()=>abrirEmail(mailAtual);
+$("mSemFotos").onclick=()=>abrirEmail(mailAtual,true);
 function marcarEmail(r){
   const atual=BD.find(x=>x.id===r.id)||r;
   guardarAlteracao(atual,{emailPor:S.nome,emailEm:new Date().toISOString()});
@@ -567,7 +555,7 @@ function zipStore(files){
   for(const p of all){out.set(p,o);o+=p.length;}return out;
 }
 function criarXlsx({titulo,folha,cab,linhas,larguras}){
-  const X=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const X=s=>CARF_EMAIL.semControlo(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const L="ABCDEFGHIJKLMN",nc=cab.length,ult=3+linhas.length;
   const cel=(r,c,v,s)=>v===""||v==null?`<c r="${L[c]}${r}" s="${s}"/>`:typeof v==="number"?`<c r="${L[c]}${r}" s="${s}"><v>${v}</v></c>`:`<c r="${L[c]}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
   let rows=`<row r="1" ht="26" customHeight="1">`+cab.map((_,c)=>cel(1,c,c?"":titulo,1)).join("")+`</row><row r="2"/>`;

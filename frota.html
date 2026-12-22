@@ -198,6 +198,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 
 <script src="sjt-listas.js"></script>
 <script src="sjt-online.js"></script>
+<script src="carf-email.js"></script>
 <script>
 const S=SJT.exigirSessao();
 const $=id=>document.getElementById(id);
@@ -380,7 +381,6 @@ $("ofGuardar").onclick=()=>{
 };
 
 /* ---- Pedidos por email (Intervenção / Revisão) ---- */
-function saudacao(){const h=new Date().getHours();return h<13?"Bom dia":h<20?"Boa tarde":"Boa noite";}
 function dadosViatura(v){
   const l=["Marca e modelo: "+v.marca,"Matrícula: "+v.matricula,"Km atuais: "+fmtKm(v.km)+" km"+(v.kmData?" (registados a "+dataPT(v.kmData)+")":"")];
   if(v.substitui){const o=BD.find(x=>x.id===v.substitui);if(o)l.push("Carro de cortesia, em substituição de "+o.matricula+" ("+o.marca+")");}
@@ -393,14 +393,15 @@ function textoPedido(){
   let corpo;
   if(pedido.tipo==="int"){
     $("eAssunto").value="Pedido de intervenção — "+v.matricula+" ("+v.marca+")";
-    corpo=saudacao()+",\n\nVenho por este meio informar que a viatura abaixo indicada necessita de intervenção"+(motivo?", pelo seguinte motivo:\n\n"+motivo:".")+"\n\nDados da viatura:\n"+dadosViatura(v)+"\n\nAgradeço indicação da disponibilidade para a intervenção.\n\nCom os melhores cumprimentos,";
+    corpo=CARF_EMAIL.saudacao()+",\n\nVenho por este meio informar que a viatura abaixo indicada necessita de intervenção"+(motivo?", pelo seguinte motivo:\n\n"+motivo:".")+"\n\nDados da viatura:\n"+dadosViatura(v)+"\n\nAgradeço indicação da disponibilidade para a intervenção.\n\nCom os melhores cumprimentos,";
   }else{
     $("eAssunto").value="Pedido de marcação de revisão — "+v.matricula+" ("+v.marca+")";
-    corpo=saudacao()+",\n\nVenho por este meio solicitar a marcação de revisão para a viatura abaixo indicada"+(motivo?", pelo seguinte motivo:\n\n"+motivo:".")+"\n\nDados da viatura:\n"+dadosViatura(v)+"\n\nAgradeço indicação de data e hora disponíveis para a revisão.\n\nCom os melhores cumprimentos,";
+    corpo=CARF_EMAIL.saudacao()+",\n\nVenho por este meio solicitar a marcação de revisão para a viatura abaixo indicada"+(motivo?", pelo seguinte motivo:\n\n"+motivo:".")+"\n\nDados da viatura:\n"+dadosViatura(v)+"\n\nAgradeço indicação de data e hora disponíveis para a revisão.\n\nCom os melhores cumprimentos,";
   }
   $("eCorpo").value=corpo;atualizarMailto();
 }
-function atualizarMailto(){$("abrirEmail").href="mailto:?subject="+encodeURIComponent($("eAssunto").value)+"&body="+encodeURIComponent($("eCorpo").value);}
+let mailCortado=false;
+function atualizarMailto(){const l=CARF_EMAIL.ligacao({para:"",cc:"",assunto:$("eAssunto").value,corpo:$("eCorpo").value});$("abrirEmail").href=l.href;mailCortado=l.cortado;}
 function abrirPedido(id,tipo){
   const v=BD.find(x=>x.id===id);if(!v)return;
   pedido={id,tipo};
@@ -419,10 +420,7 @@ $("eCorpo").addEventListener("input",atualizarMailto);
 $("fechar").onclick=()=>{if($("janela").close)$("janela").close();else $("janela").removeAttribute("open");};
 $("janela").addEventListener("click",e=>{if(e.target===$("janela"))$("fechar").click();});
 
-async function copiarTexto(t){
-  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t);return true;}}catch(e){}
-  try{const ta=document.createElement("textarea");ta.value=t;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.opacity="0";$("janela").appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);const ok=document.execCommand("copy");ta.remove();return ok;}catch(e){return false;}
-}
+const copiarTexto=CARF_EMAIL.copiar;
 function precisaMotivo(){
   if(pedido&&pedido.tipo==="int"&&!$("eMotivo").value.trim()){$("c-motivo").classList.add("erro");msg("eMsg","Escreva o motivo da intervenção.",false);$("eMotivo").focus();return true;}
   return false;
@@ -432,7 +430,7 @@ $("copiar").onclick=async()=>{
   const ok=await copiarTexto($("eCorpo").value);msg("eMsg",ok?"Texto copiado. Cole-o no email.":"Não foi possível copiar. Selecione o texto e copie à mão.",ok);
 };
 $("cAssunto").onclick=async()=>{const ok=await copiarTexto($("eAssunto").value);msg("eMsg",ok?"Assunto copiado.":"Não foi possível copiar o assunto.",ok);};
-$("abrirEmail").addEventListener("click",e=>{if(precisaMotivo())e.preventDefault();});
+$("abrirEmail").addEventListener("click",e=>{if(precisaMotivo()){e.preventDefault();return;}if(mailCortado){copiarTexto($("eCorpo").value);msg("eMsg","O texto era comprido: está copiado, cole-o no corpo do email.",true);}});
 
 /* Viaturas de antes do online, que ficaram neste telemóvel */
 (()=>{let antigos=[];try{antigos=(JSON.parse(localStorage.getItem("frota")||"[]")||[]).filter(v=>v&&v.id&&v.matricula);}catch(e){}

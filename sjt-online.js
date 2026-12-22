@@ -381,9 +381,11 @@
       if (urls.has(id)) return urls.get(id);
       let f = null; try { f = await obterLocal(id); } catch (e) {}
       if (!f) {
-        const r = await fetch(api() + "/fotos/" + encodeURIComponent(id), { headers: { Authorization: "Bearer " + s.token } });
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000); /* rede fraca: não fica à espera para sempre */
+        let r, blob;
+        try { r = await fetch(api() + "/fotos/" + encodeURIComponent(id), { headers: { Authorization: "Bearer " + s.token }, signal: ctl.signal }); if (r.ok) blob = await r.blob(); }
+        finally { clearTimeout(t); }
         if (!r.ok) throw new Error(r.status === 404 ? "Fotografia ainda não enviada por quem a tirou." : "Não foi possível carregar a fotografia.");
-        const blob = await r.blob();
         f = { id, polo: s.polo.id, registo: "", blob, enviada: true, criado: Date.now() };
         try { await gravarLocal(f); } catch (e) {}
       }
