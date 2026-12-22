@@ -63,7 +63,7 @@
     if (cortado) copiar(m.corpo);
     const abrir = () => { const a = document.createElement("a"); a.href = href; document.body.appendChild(a); a.click(); a.remove(); };
     fs.forEach((f, i) => { if (i) setTimeout(() => descarregar(f, f.name), i * 200); else descarregar(f, f.name); });
-    if (fs.length) setTimeout(abrir, fs.length * 200); else abrir();
+    if (fs.length) setTimeout(abrir, 300 + fs.length * 200); else abrir();
     return { cortado };
   }
   function podePartilhar(fs) {
