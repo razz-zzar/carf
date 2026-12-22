@@ -77,7 +77,7 @@
     pc = Promise.resolve(pc).catch(() => false);
     if (m.copiarAntes && !IOS) {
       /* a imagem demora uns instantes a copiar: espera um pouco, sem passar o tempo que o toque é válido */
-      copiado = await Promise.race([pc, new Promise(r => setTimeout(() => r(false), 1500))]);
+      copiado = await Promise.race([pc, new Promise(r => setTimeout(() => r(false), 3000))]);
     }
     const corpo = m.copiarAntes && copiado === false && m.corpoSemCopia ? m.corpoSemCopia : m.corpo;
     if (!m.recusada && podePartilhar(m.partilhar || [])) {
