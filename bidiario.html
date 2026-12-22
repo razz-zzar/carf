@@ -191,10 +191,10 @@ body.preso{overflow:hidden}
   </section>
 
   <section class="card" id="exportar" hidden>
-    <button class="btn enviar" id="email" type="button">Enviar Excel por email</button>
+    <button class="btn enviar" id="email" type="button">Enviar saídas por email</button>
     <button class="btn" id="excel" type="button">Exportar Excel do dia</button>
     <div class="msg" id="msgX" role="status"></div>
-    <div class="hint">O Excel tem duas folhas: Saídas (hora de saída, chegada prevista, ocupação e fotografia de cada viatura) e Chegadas (rota, nome da rota, motorista e hora de chegada). No email, a tabela das saídas (com as fotografias) vai colada no corpo e anexa-se só o ficheiro. Vai para o email do bidiário definido na gestão (secção Emails).</div>
+    <div class="hint">O email leva as saídas do dia, sem ficheiro. O Excel tem duas folhas: Saídas (hora de saída, chegada prevista, ocupação e fotografia de cada viatura) e Chegadas (rota, nome da rota, motorista e hora de chegada).</div>
   </section>
 </div>
 
@@ -690,8 +690,9 @@ $("excel").onclick=async()=>{try{const x=await gerarExcel($("dia").value||hoje()
 /* Tabela das saídas em texto: vai sempre escrita no corpo do email */
 function textoSaidas(dia){
   const D=doDia(dia),[y,m,d]=dia.split("-");
-  return [CARF_EMAIL.saudacao()+",","","Saídas do dia "+d+"/"+m+"/"+y+" ("+S.polo.nome+"):","",...VIATURAS.filter(v=>!v.extra||D.sv[v.nome]).map(v=>{const x=D.sv[v.nome],c=x?chegadaPrev(v,x):null;
-    return "- "+v.nome+": "+(x?["saída às "+hora(x.t),c?"chegada prevista às "+hora(c):"",x.carga!=null?"ocupação "+x.carga+"%":""].filter(Boolean).join(", "):"sem saída registada");}),""].join("\n");
+  const vi=VIATURAS.filter(v=>!v.extra||D.sv[v.nome]);
+  return [CARF_EMAIL.saudacao()+",","","Saídas do dia "+d+"/"+m+"/"+y+" ("+S.polo.nome+"):","",...vi.flatMap(v=>{const x=D.sv[v.nome],c=x?chegadaPrev(v,x):null;
+    return [v.nome.toUpperCase(),...(x?["Transportadora: CARF","Hora de saída: "+hora(x.t),c?"Horário de chegada: "+hora(c):"",x.carga!=null?"Ocupação: "+x.carga+"%":""].filter(Boolean):["Sem saída registada"]),""];})].join("\n");
 }
 function textoMail(dia){
   const [y,m,d]=dia.split("-");
@@ -747,19 +748,18 @@ $("email").onclick=()=>{
   if(!dadosDia(dia).tem){msg("msgX","Ainda não há registos do bidiário neste dia.",false);return;}
   const {assunto,corpo}=textoMail(dia),cfg=CARF_EMAIL.config(),para=CARF_EMAIL.enderecos(cfg.emailBidiario).join(", "),cc=CARF_EMAIL.enderecos(cfg.ccBidiario).join(", ");
   const m=mailAtual={dia,assunto,corpo,para,cc,png:desenharTabela(dia),copiarAntes:copiarTabela,anexar:[],partilhar:[]};
-  /* Abre-se sempre por ligação de email (partilhar vazio): a partilha do telemóvel leva o ficheiro mas perde
-     o destinatário, o CC e a tabela. Tabela e Excel ficam prontos antes do toque em "Abrir email". */
-  $("mAbrir").disabled=true;$("mAbrir").textContent="A preparar o ficheiro…";
+  /* Sem ficheiro e sempre por ligação de email: a partilha do telemóvel perde o destinatário, o CC e a tabela.
+     A imagem da tabela fica pronta antes do toque em "Abrir email", para se poder copiar. */
+  $("mAbrir").disabled=true;$("mAbrir").textContent="A preparar a tabela…";
   const pronto=()=>{if(mailAtual!==m||!$("mAbrir").disabled)return;$("mAbrir").disabled=false;$("mAbrir").textContent="Abrir email";};
-  const excel=gerarExcel(dia).then(x=>{const f=new File([x.bytes],x.nome,{type:CARF_EMAIL.MIME_XLSX});m.anexar=[f];});
-  Promise.allSettled([m.png,excel]).then(pronto);setTimeout(pronto,25000);
+  m.png.then(pronto,pronto);setTimeout(pronto,25000);
   mailAtual.png.then(b=>{if(mailAtual!==m)return;m.pngBlob=b;
     /* imagem em data: para que "segurar → Copiar imagem" funcione em qualquer browser */
     const r=new FileReader();r.onload=()=>{$("mTabImg").src=r.result;};r.readAsDataURL(b);}).catch(()=>{if(mailAtual===m){$("mMsg").textContent="Não foi possível desenhar a tabela: as saídas vão escritas no email.";$("mMsg").className="msg err";}});
   $("mTabImg").removeAttribute("src");
   $("mCcCx").hidden=!cc;$("mCc").textContent=cc;$("mParaCx").hidden=!para;$("mPara").textContent=para;$("mAssunto").textContent=assunto;
   ["mCopPara","mCopCc","mCopAss"].forEach(k=>{$(k).textContent="Copiar";$(k).classList.remove("ok");});$("mCopTab").textContent="Copiar tabela";$("mCopTab").classList.remove("ok");
-  $("mNota").textContent="O email abre com destinatário, CC, assunto e as saídas escritas. Falta só anexar o Excel: fica em Transferências. A tabela com fotografias também fica copiada: se a quiser no email, toque no corpo e escolha Colar."+(para?"":" Este armazém ainda não tem email para o bidiário definido na gestão.");
+  $("mNota").textContent="O email abre com destinatário, CC, assunto e as saídas escritas. A tabela com fotografias fica copiada: no email, toque no corpo e escolha Colar."+(para?"":" Este armazém ainda não tem email para o bidiário definido na gestão.");
   $("mMsg").textContent="";$("mail").hidden=false;document.body.classList.add("preso");$("mFechar").focus({preventScroll:true});
 };
 function fecharMail(){$("mail").hidden=true;document.body.classList.remove("preso");}
@@ -782,7 +782,7 @@ $("mAbrir").onclick=async()=>{
   const r=await CARF_EMAIL.enviar(m);m.ocupado=false;marcarCop("mCopTab",r.copiado);
   if(r.modo==="cancelado")return;
   fecharMail();
-  msg("msgX","Email aberto com "+(m.para?"destinatário, ":"")+(m.cc?"CC, ":"")+"assunto e saídas."+(m.anexar.length?" Falta anexar o Excel "+m.anexar[0].name+", que está em Transferências.":" O Excel não ficou pronto a tempo: use “Exportar Excel do dia” e anexe-o.")+(r.copiado?" Para juntar a tabela com fotografias, toque no corpo do email e escolha Colar.":""),!!m.anexar.length);
+  msg("msgX","Email aberto com "+(m.para?"destinatário, ":"")+(m.cc?"CC, ":"")+"assunto e saídas."+(r.copiado?" A tabela com fotografias está copiada: toque no corpo do email e escolha Colar.":" Não foi possível copiar a tabela com fotografias; as saídas vão escritas no email."),true);
 };
 
 SJT.barra(LIG,document.querySelector("header"));
