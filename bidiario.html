@@ -726,7 +726,7 @@ async function desenharTabela(dia){
   vi.forEach((v,r)=>{const s=D.sv[v.nome],ch=s?chegadaPrev(v,s):null,HL=hl(r);
     const vals=[v.nome,"CARF",s?hora(s.t):"",ch?hora(ch):"",s&&s.carga!=null?s.carga.toFixed(2)+"%":""];
     let x=x0;vals.forEach((t,i)=>{caixa(x,y0,W[i],HL,i===0?"#D9D9D9":null,t);x+=W[i];});
-    caixa(x,y0,W[5],HL,null,s&&!fotos[r]?"sem fotografia":"");
+    caixa(x,y0,W[5],HL,null,s&&!fotos[r]?((s.fotos||[]).length?"fotografia não disponível":"sem fotografia"):"");
     const bm=fotos[r];if(bm){const pw=W[5]-8,ph=HL-8,ar=pw/ph,sw=Math.min(bm.width,bm.height*ar),sh=sw/ar;g.drawImage(bm,(bm.width-sw)/2,(bm.height-sh)/2,sw,sh,x+4,y0+4,pw,ph);}
     y0+=HL;});
   fotos.forEach(b=>b&&b.close&&b.close());
